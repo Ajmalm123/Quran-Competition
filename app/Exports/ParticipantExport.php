@@ -40,6 +40,7 @@ class ParticipantExport implements FromCollection, WithMapping, WithHeadings, Wi
             $application->category?->name ?? 'N/A',
             $application->token_number ?? 'N/A',
             $application->marks ?? 'N/A',
+            $application->date_of_birth ? Carbon::parse($application->date_of_birth)->format('d-m-Y') : 'N/A',
         ];
     }
 
@@ -52,6 +53,7 @@ class ParticipantExport implements FromCollection, WithMapping, WithHeadings, Wi
             'Category',
             'Token Number',
             'Mark',
+            'Date of Birth',
         ];
     }
 
@@ -78,6 +80,7 @@ class ParticipantExport implements FromCollection, WithMapping, WithHeadings, Wi
                     'D' => 15, // Category
                     'E' => 15, // Token Number
                     'F' => 10, // Mark
+                    'G' => 15, // Date of Birth
                 ];
 
                 foreach ($columnWidths as $column => $width) {
@@ -100,7 +103,7 @@ class ParticipantExport implements FromCollection, WithMapping, WithHeadings, Wi
                 ]);
 
                 // Center-align all columns except Full Name
-                $centerAlignColumns = ['A', 'B', 'D', 'E', 'F'];
+                $centerAlignColumns = ['A', 'B', 'D', 'E', 'F', 'G'];
                 foreach ($centerAlignColumns as $col) {
                     $sheet->getStyle("{$col}2:{$col}{$lastRow}")
                         ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
