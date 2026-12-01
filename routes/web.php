@@ -44,11 +44,9 @@ Route::get('/application-profile-status', function () {
 
 Route::get('/results', function () {
     return view('result-check');
-});
+})->name('screening.result.form');
 
-Route::post('/results', function () {
-    return response()->json([]);
-})->name('screening.result.check');
+Route::post('/results', [ApplicationController::class, 'checkResult'])->name('screening.result.check');
 
 Route::get('/resultsshow', function () {
     return view('result-show');
