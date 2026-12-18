@@ -116,6 +116,18 @@ Route::prefix('quiz')->middleware('throttle:quiz-api')->group(function () {
 
 Route::get('/leaderboard', [WeeklyQuizController::class, 'leaderboard'])->middleware('throttle:quiz-api');
 
+// ==========================================
+// Final Round Kiosk Quiz - Separate Instant Event
+// ==========================================
+use App\Http\Controllers\KioskQuizController;
+
+Route::get('/kiosk', [KioskQuizController::class, 'index'])->name('kiosk.index');
+Route::prefix('kiosk/api')->middleware('throttle:quiz-api')->group(function () {
+    Route::get('/leaderboard', [KioskQuizController::class, 'leaderboard'])->name('kiosk.api.leaderboard');
+    Route::post('/start', [KioskQuizController::class, 'start'])->name('kiosk.api.start');
+    Route::post('/submit', [KioskQuizController::class, 'submit'])->name('kiosk.api.submit');
+});
+
 use App\Http\Controllers\TibyanController;
 
 // Route::get('/thibyan', [TibyanController::class, 'index'])->name('thibyan');
