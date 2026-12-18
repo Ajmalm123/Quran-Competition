@@ -2276,9 +2276,15 @@ a.forgot-option-card:hover .forgot-option-arrow {
   margin: 14px 0;
   font-family: 'DM Sans', "sama-malayalam", sans-serif;
 }
-.alert-box.bad {
+.alert-box.bad,
+.alert-box.err {
   background: #FBE4E2;
   color: #B3261E;
+  border: 1px solid #F1B9B5;
+  line-height: 1.55;
+  font-weight: 500;
+  text-align: left;
+  word-break: break-word;
 }
 .alert-box.ok {
   background: #DDF3EE;
@@ -3251,7 +3257,7 @@ function ParticipantModal({ onStarted, onCancel }) {
               className="form-input"
               placeholder="ഉദാ: 9876543210"
               value=${phone}
-              onInput=${e => setPhone(e.target.value)}
+              onInput=${e => { setPhone(e.target.value); if (err) setErr(""); }}
               required
             />
           </div>
@@ -3268,7 +3274,7 @@ function ParticipantModal({ onStarted, onCancel }) {
             />
           </div>
 
-          ${err ? html`<div className="alert-box err" style=${{ marginBottom: 14 }}>${err}</div>` : null}
+          ${err ? html`<div className="alert-box bad" role="alert" style=${{ marginBottom: 14 }}>⚠️ ${err}</div>` : null}
 
           <button type="submit" className="auth-btn-pill primary" disabled=${busy}>
             ${busy ? "ക്വിസ് തയ്യാറാക്കുന്നു…" : "ക്വിസ് ആരംഭിക്കുക →"}
@@ -3369,7 +3375,7 @@ function QuizTaking({ quizData, participant, onFinish, onExit }) {
           `)}
         </div>
 
-        ${err ? html`<div className="alert-box err" style=${{ marginTop: 12 }}>${err}</div>` : null}
+        ${err ? html`<div className="alert-box bad" role="alert" style=${{ marginTop: 12 }}>⚠️ ${err}</div>` : null}
 
         <button
           type="button"

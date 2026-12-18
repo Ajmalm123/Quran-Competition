@@ -23,6 +23,10 @@ class KioskQuizService
      */
     public function startAttempt(string $name, string $phone, ?string $place = null): array
     {
+        if ($this->hasCompletedAttemptForPhone($phone)) {
+            throw new Exception('ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ഇതിനകം ക്വിസ് സമർപ്പിച്ചിട്ടുണ്ട്. ഒരാൾക്ക് ഒരു തവണ മാത്രമേ പങ്കെടുക്കാൻ സാധിക്കൂ.');
+        }
+
         $questions = KioskQuestion::query()
             ->where('is_active', true)
             ->inRandomOrder()
@@ -82,6 +86,10 @@ class KioskQuizService
 
             if ($locked->status === KioskAttempt::STATUS_COMPLETED) {
                 return $locked;
+            }
+
+            if ($this->hasCompletedAttemptForPhone($locked->participant_phone, $locked->id)) {
+                throw new Exception('ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ഇതിനകം ക്വിസ് സമർപ്പിച്ചിട്ടുണ്ട്. ഒരാൾക്ക് ഒരു തവണ മാത്രമേ പങ്കെടുക്കാൻ സാധിക്കൂ.');
             }
 
             $submittedAtMs = (int) round(microtime(true) * 1000);
@@ -214,5 +222,44 @@ class KioskQuizService
             ->count();
 
         return $ahead + 1;
+    }
+
+    protected function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', trim($phone)) ?? '';
+
+        if (strlen($digits) === 12 && str_starts_with($digits, '91')) {
+            return substr($digits, 2);
+        }
+
+        if (strlen($digits) === 11 && str_starts_with($digits, '0')) {
+            return substr($digits, 1);
+        }
+
+        return $digits;
+    }
+
+    protected function hasCompletedAttemptForPhone(string $phone, ?int $excludeAttemptId = null): bool
+    {
+        $target = $this->normalizePhone($phone);
+        if ($target === '') {
+            return false;
+        }
+
+        $query = KioskAttempt::query()
+            ->where('status', KioskAttempt::STATUS_COMPLETED)
+            ->select(['id', 'participant_phone']);
+
+        if ($excludeAttemptId !== null) {
+            $query->where('id', '!=', $excludeAttemptId);
+        }
+
+        foreach ($query->cursor() as $attempt) {
+            if ($this->normalizePhone((string) $attempt->participant_phone) === $target) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
