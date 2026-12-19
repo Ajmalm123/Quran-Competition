@@ -14,7 +14,7 @@ class KioskQuizService
 {
     public const QUESTIONS_PER_ATTEMPT = 3;
     public const POINTS_PER_QUESTION = 10;
-    public const LEADERBOARD_CACHE_KEY = 'kiosk_leaderboard_top10';
+    public const LEADERBOARD_CACHE_KEY = 'kiosk_leaderboard_top20';
 
     /**
      * Start a new kiosk quiz attempt with 3 randomly shuffled active questions.
@@ -172,7 +172,7 @@ class KioskQuizService
                 ->orderByDesc('score')
                 ->orderBy('duration_ms', 'asc')
                 ->orderBy('id', 'asc')
-                ->limit(10)
+                ->limit(20)
                 ->get();
 
             $list = [];
