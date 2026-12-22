@@ -70,7 +70,7 @@ class KioskAttemptResource extends Resource
 
                 Tables\Columns\TextColumn::make('score')
                     ->label('Score')
-                    ->formatStateUsing(fn ($state) => "{$state} / 30")
+                    ->formatStateUsing(fn ($state) => "{$state} pts")
                     ->badge()
                     ->color('success')
                     ->sortable(),

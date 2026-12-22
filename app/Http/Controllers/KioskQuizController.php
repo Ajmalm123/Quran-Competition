@@ -6,6 +6,7 @@ use App\Services\KioskQuizService;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class KioskQuizController extends Controller
@@ -27,11 +28,52 @@ class KioskQuizController extends Controller
     }
 
     /**
+     * Render the public Thibyan Sibaq leaderboard view (no login, no quiz start).
+     */
+    public function thibyanPublic(): Response
+    {
+        return response()
+            ->view('thibyan.index', [
+                'initialData' => [
+                    'mode' => 'public',
+                    'leaderboard' => $this->kioskService->getLeaderboard(),
+                    'csrfToken' => csrf_token(),
+                ],
+                'csrfToken' => csrf_token(),
+            ])
+            ->header('X-Content-Type-Options', 'nosniff')
+            ->header('X-Frame-Options', 'SAMEORIGIN')
+            ->header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    /**
+     * Render the Thibyan Sibaq counter kiosk panel (login + quiz flow).
+     */
+    public function thibyanCounter(): Response
+    {
+        return response()
+            ->view('thibyan.index', [
+                'initialData' => [
+                    'mode' => 'counter',
+                    'leaderboard' => $this->kioskService->getLeaderboard(),
+                    'csrfToken' => csrf_token(),
+                ],
+                'csrfToken' => csrf_token(),
+            ])
+            ->header('X-Content-Type-Options', 'nosniff')
+            ->header('X-Frame-Options', 'SAMEORIGIN')
+            ->header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    /**
      * Return live leaderboard JSON.
      */
     public function leaderboard(): JsonResponse
     {
-        return response()->json($this->kioskService->getLeaderboard());
+        return response()
+            ->json($this->kioskService->getLeaderboard())
+            ->header('Cache-Control', 'public, max-age=3, stale-while-revalidate=5')
+            ->header('X-Content-Type-Options', 'nosniff');
     }
 
     /**
@@ -41,13 +83,13 @@ class KioskQuizController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
-            'phone' => ['required', 'string', 'min:6', 'max:25'],
+            'phone' => ['required', 'string', 'regex:/^(?:\+?91|0)?[6-9]\d{9}$/'],
             'place' => ['nullable', 'string', 'max:120'],
         ], [
             'name.required' => 'ദയവായി നിങ്ങളുടെ പേര് നൽകുക.',
             'name.min' => 'പേര് കുറഞ്ഞത് 2 അക്ഷരങ്ങളെങ്കിലും വേണം.',
             'phone.required' => 'ദയവായി ഫോൺ നമ്പർ നൽകുക.',
-            'phone.min' => 'ശരിയായ ഫോൺ നമ്പർ നൽകുക.',
+            'phone.regex' => 'ശരിയായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.',
         ]);
 
         try {
@@ -72,8 +114,8 @@ class KioskQuizController extends Controller
     public function submit(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'attempt_token' => ['required', 'string'],
-            'answers' => ['required', 'array'],
+            'attempt_token' => ['required', 'string', 'size:48', 'alpha_num'],
+            'answers' => ['required', 'array', 'max:10'],
         ]);
 
         try {

@@ -13,8 +13,12 @@ use Illuminate\Support\Str;
 class KioskQuizService
 {
     public const QUESTIONS_PER_ATTEMPT = 3;
-    public const POINTS_PER_QUESTION = 10;
-    public const LEADERBOARD_CACHE_KEY = 'kiosk_leaderboard_top20';
+    public const POINTS_PER_QUESTION = 1000;
+    public const QUIZ_SECONDS = 60;
+    public const BONUS_PER_SECOND = 10;
+    public const MAX_ATTEMPT_LIFETIME_MS = 600000; // 10 minutes
+    public const LEADERBOARD_CACHE_KEY = 'kiosk_leaderboard_top50_v2';
+    public const ACTIVE_QUESTION_IDS_CACHE_KEY = 'kiosk_active_question_ids';
 
     /**
      * Start a new kiosk quiz attempt with 3 randomly shuffled active questions.
@@ -23,53 +27,77 @@ class KioskQuizService
      */
     public function startAttempt(string $name, string $phone, ?string $place = null): array
     {
-        if ($this->hasCompletedAttemptForPhone($phone)) {
-            throw new Exception('ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ഇതിനകം ക്വിസ് സമർപ്പിച്ചിട്ടുണ്ട്. ഒരാൾക്ക് ഒരു തവണ മാത്രമേ പങ്കെടുക്കാൻ സാധിക്കൂ.');
+        $normalizedPhone = $this->normalizePhone($phone);
+        if (strlen($normalizedPhone) < 6) {
+            throw new Exception('ശരിയായ ഫോൺ നമ്പർ നൽകുക.');
         }
 
-        $questions = KioskQuestion::query()
-            ->where('is_active', true)
-            ->inRandomOrder()
-            ->limit(self::QUESTIONS_PER_ATTEMPT)
-            ->get();
+        $lock = Cache::lock('kiosk_start_' . sha1($normalizedPhone), 5);
 
-        if ($questions->count() < self::QUESTIONS_PER_ATTEMPT) {
-            throw new Exception('കിയോസ്ക് ക്വിസ് ചോദ്യങ്ങൾ പൂർണ്ണമായി സെറ്റ് ചെയ്തിട്ടില്ല (കുറഞ്ഞത് 3 ആക്ടീവ് ചോദ്യങ്ങൾ ആവശ്യമാണ്).');
-        }
+        return $lock->block(3, function () use ($name, $phone, $normalizedPhone, $place) {
+            if ($this->hasCompletedAttemptForPhone($normalizedPhone)) {
+                throw new Exception('ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ഇതിനകം ക്വിസ് സമർപ്പിച്ചിട്ടുണ്ട്. ഒരാൾക്ക് ഒരു തവണ മാത്രമേ പങ്കെടുക്കാൻ സാധിക്കൂ.');
+            }
 
-        $now = Carbon::now();
-        $startedAtMs = (int) round(microtime(true) * 1000);
+            $activeIds = Cache::remember(self::ACTIVE_QUESTION_IDS_CACHE_KEY, 60, function () {
+                return KioskQuestion::query()
+                    ->where('is_active', true)
+                    ->pluck('id')
+                    ->all();
+            });
 
-        $attempt = KioskAttempt::create([
-            'attempt_token' => Str::random(48),
-            'participant_name' => trim($name),
-            'participant_phone' => trim($phone),
-            'participant_place' => $place ? trim($place) : null,
-            'status' => KioskAttempt::STATUS_IN_PROGRESS,
-            'started_at' => $now,
-            'started_at_ms' => $startedAtMs,
-            'score' => 0,
-            'correct_count' => 0,
-            'question_ids' => $questions->pluck('id')->values()->all(),
-        ]);
+            if (count($activeIds) < self::QUESTIONS_PER_ATTEMPT) {
+                Cache::forget(self::ACTIVE_QUESTION_IDS_CACHE_KEY);
+                throw new Exception('കിയോസ്ക് ക്വിസ് ചോദ്യങ്ങൾ പൂർണ്ണമായി സെറ്റ് ചെയ്തിട്ടില്ല (കുറഞ്ഞത് 3 ആക്ടീവ് ചോദ്യങ്ങൾ ആവശ്യമാണ്).');
+            }
 
-        return [
-            'attempt_token' => $attempt->attempt_token,
-            'started_at_ms' => $startedAtMs,
-            'server_now_ms' => $startedAtMs,
-            'total_questions' => self::QUESTIONS_PER_ATTEMPT,
-            'questions' => $questions->map(fn (KioskQuestion $q) => [
-                'id' => (int) $q->id,
-                'text' => $q->question_text,
-                'options' => $q->options_array,
-            ])->values()->all(),
-        ];
+            $pickedIds = $this->pickRandomIds($activeIds, self::QUESTIONS_PER_ATTEMPT);
+
+            $questions = KioskQuestion::query()
+                ->select(['id', 'question_text', 'option_a', 'option_b', 'option_c', 'option_d'])
+                ->whereIn('id', $pickedIds)
+                ->get()
+                ->shuffle();
+
+            if ($questions->count() < self::QUESTIONS_PER_ATTEMPT) {
+                Cache::forget(self::ACTIVE_QUESTION_IDS_CACHE_KEY);
+                throw new Exception('കിയോസ്ക് ക്വിസ് ചോദ്യങ്ങൾ പൂർണ്ണമായി സെറ്റ് ചെയ്തിട്ടില്ല (കുറഞ്ഞത് 3 ആക്ടീവ് ചോദ്യങ്ങൾ ആവശ്യമാണ്).');
+            }
+
+            $now = Carbon::now();
+            $startedAtMs = (int) round(microtime(true) * 1000);
+
+            $attempt = KioskAttempt::create([
+                'attempt_token' => Str::random(48),
+                'participant_name' => $this->sanitizeText($name),
+                'participant_phone' => $normalizedPhone ?: trim($phone),
+                'participant_place' => $place ? $this->sanitizeText($place) : null,
+                'status' => KioskAttempt::STATUS_IN_PROGRESS,
+                'started_at' => $now,
+                'started_at_ms' => $startedAtMs,
+                'score' => 0,
+                'correct_count' => 0,
+                'question_ids' => $questions->pluck('id')->values()->all(),
+            ]);
+
+            return [
+                'attempt_token' => $attempt->attempt_token,
+                'started_at_ms' => $startedAtMs,
+                'server_now_ms' => $startedAtMs,
+                'total_questions' => self::QUESTIONS_PER_ATTEMPT,
+                'questions' => $questions->map(fn (KioskQuestion $q) => [
+                    'id' => (int) $q->id,
+                    'text' => $q->question_text,
+                    'options' => $q->options_array,
+                ])->values()->all(),
+            ];
+        });
     }
 
     /**
      * Submit answers for a kiosk attempt with server-authoritative millisecond timing.
      *
-     * @param array<int, string> $submittedAnswers [question_id => 'A'|'B'|'C'|'D']
+     * @param array<int|string, mixed> $submittedAnswers [question_id => 'A'|'B'|'C'|'D']
      * @throws Exception
      */
     public function submitAttempt(string $attemptToken, array $submittedAnswers): array
@@ -88,16 +116,23 @@ class KioskQuizService
                 return $locked;
             }
 
+            $submittedAtMs = (int) round(microtime(true) * 1000);
+            $rawDurationMs = max(0, $submittedAtMs - (int) $locked->started_at_ms);
+
+            if ($rawDurationMs > self::MAX_ATTEMPT_LIFETIME_MS) {
+                throw new Exception('ക്വിസ് സെഷൻ സമയം അവസാനിച്ചു. ദയവായി വീണ്ടും ആരംഭിക്കുക.');
+            }
+
             if ($this->hasCompletedAttemptForPhone($locked->participant_phone, $locked->id)) {
                 throw new Exception('ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ഇതിനകം ക്വിസ് സമർപ്പിച്ചിട്ടുണ്ട്. ഒരാൾക്ക് ഒരു തവണ മാത്രമേ പങ്കെടുക്കാൻ സാധിക്കൂ.');
             }
 
-            $submittedAtMs = (int) round(microtime(true) * 1000);
-            $durationMs = max(0, $submittedAtMs - (int) $locked->started_at_ms);
+            $durationMs = $rawDurationMs;
             $now = Carbon::now();
 
             $questionIds = $locked->question_ids ?? [];
             $questions = KioskQuestion::query()
+                ->select(['id', 'correct_option'])
                 ->whereIn('id', $questionIds)
                 ->get()
                 ->keyBy('id');
@@ -132,12 +167,16 @@ class KioskQuizService
                 ];
             }
 
+            $timeBonus = max(0, (int) floor((self::QUIZ_SECONDS - ($durationMs / 1000)) * self::BONUS_PER_SECOND + 1e-6));
+            $maxScore = (self::QUESTIONS_PER_ATTEMPT * self::POINTS_PER_QUESTION) + (self::QUIZ_SECONDS * self::BONUS_PER_SECOND);
+            $totalScore = min($maxScore, $score + $timeBonus);
+
             $locked->update([
                 'status' => KioskAttempt::STATUS_COMPLETED,
                 'submitted_at' => $now,
                 'submitted_at_ms' => $submittedAtMs,
                 'duration_ms' => $durationMs,
-                'score' => min(self::QUESTIONS_PER_ATTEMPT * self::POINTS_PER_QUESTION, $score),
+                'score' => $totalScore,
                 'correct_count' => $correctCount,
                 'answers' => $answerLog,
             ]);
@@ -152,7 +191,7 @@ class KioskQuizService
             'participant_name' => $completedAttempt->participant_name,
             'participant_place' => $completedAttempt->participant_place,
             'score' => (int) $completedAttempt->score,
-            'max_score' => self::QUESTIONS_PER_ATTEMPT * self::POINTS_PER_QUESTION,
+            'max_score' => (self::QUESTIONS_PER_ATTEMPT * self::POINTS_PER_QUESTION) + (self::QUIZ_SECONDS * self::BONUS_PER_SECOND),
             'correct_count' => (int) $completedAttempt->correct_count,
             'total_questions' => self::QUESTIONS_PER_ATTEMPT,
             'duration_ms' => (int) $completedAttempt->duration_ms,
@@ -162,23 +201,24 @@ class KioskQuizService
     }
 
     /**
-     * Get top 10 leaderboard entries ordered by score DESC, duration_ms ASC, id ASC.
+     * Get top 50 leaderboard entries and total participants, fully cached for high concurrency.
      */
     public function getLeaderboard(): array
     {
-        $top = Cache::remember(self::LEADERBOARD_CACHE_KEY, 10, function () {
+        return Cache::remember(self::LEADERBOARD_CACHE_KEY, 10, function () {
             $attempts = KioskAttempt::query()
+                ->select(['id', 'participant_name', 'participant_place', 'score', 'correct_count', 'duration_ms'])
                 ->where('status', KioskAttempt::STATUS_COMPLETED)
                 ->orderByDesc('score')
                 ->orderBy('duration_ms', 'asc')
                 ->orderBy('id', 'asc')
-                ->limit(20)
+                ->limit(50)
                 ->get();
 
-            $list = [];
+            $top = [];
             $rank = 1;
             foreach ($attempts as $attempt) {
-                $list[] = [
+                $top[] = [
                     'id' => (int) $attempt->id,
                     'rank' => $rank++,
                     'name' => $attempt->participant_name,
@@ -190,17 +230,15 @@ class KioskQuizService
                 ];
             }
 
-            return $list;
+            $totalParticipants = KioskAttempt::query()
+                ->where('status', KioskAttempt::STATUS_COMPLETED)
+                ->count();
+
+            return [
+                'top' => $top,
+                'total_participants' => $totalParticipants,
+            ];
         });
-
-        $totalParticipants = KioskAttempt::query()
-            ->where('status', KioskAttempt::STATUS_COMPLETED)
-            ->count();
-
-        return [
-            'top' => $top,
-            'total_participants' => $totalParticipants,
-        ];
     }
 
     protected function getAttemptRank(KioskAttempt $attempt): int
@@ -246,20 +284,41 @@ class KioskQuizService
             return false;
         }
 
-        $query = KioskAttempt::query()
+        $candidates = array_values(array_unique(array_filter([
+            $target,
+            '0' . $target,
+            '91' . $target,
+            '+91' . $target,
+        ])));
+
+        return KioskAttempt::query()
             ->where('status', KioskAttempt::STATUS_COMPLETED)
-            ->select(['id', 'participant_phone']);
+            ->whereIn('participant_phone', $candidates)
+            ->when($excludeAttemptId !== null, fn ($q) => $q->where('id', '!=', $excludeAttemptId))
+            ->exists();
+    }
 
-        if ($excludeAttemptId !== null) {
-            $query->where('id', '!=', $excludeAttemptId);
+    /**
+     * Pick N distinct random IDs using cryptographically secure random_int.
+     *
+     * @param array<int, int|string> $ids
+     * @return array<int, int|string>
+     */
+    protected function pickRandomIds(array $ids, int $count): array
+    {
+        $pool = array_values($ids);
+        $total = count($pool);
+        $picked = [];
+        for ($i = 0; $i < $count && $i < $total; $i++) {
+            $j = random_int($i, $total - 1);
+            [$pool[$i], $pool[$j]] = [$pool[$j], $pool[$i]];
+            $picked[] = $pool[$i];
         }
+        return $picked;
+    }
 
-        foreach ($query->cursor() as $attempt) {
-            if ($this->normalizePhone((string) $attempt->participant_phone) === $target) {
-                return true;
-            }
-        }
-
-        return false;
+    protected function sanitizeText(string $value): string
+    {
+        return trim(strip_tags($value));
     }
 }

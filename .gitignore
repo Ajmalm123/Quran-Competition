@@ -2,6 +2,7 @@
 /node_modules
 /lucky-draw/node_modules
 /lucky-draw/dist
+/thibyan-sibaq-react/node_modules
 /public/build
 /public/hot
 /public/storage

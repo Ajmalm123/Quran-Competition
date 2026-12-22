@@ -44,5 +44,16 @@ class AppServiceProvider extends ServiceProvider
             }
             return Limit::perMinute(180)->by($request->ip());
         });
+
+        RateLimiter::for('kiosk-play', function (Request $request) {
+            if (app()->environment('local')) {
+                return Limit::none();
+            }
+            $phone = preg_replace('/\D+/', '', (string) $request->input('phone', ''));
+            return [
+                Limit::perMinute(20)->by($request->ip()),
+                $phone !== '' ? Limit::perMinute(5)->by($phone) : Limit::none(),
+            ];
+        });
     }
 }
