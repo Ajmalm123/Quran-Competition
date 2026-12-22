@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->redirectGuestsTo(fn () => '/admin/login');
 
+        $middleware->alias([
+            'thibyan.launch' => \App\Http\Middleware\EnsureThibyanLaunched::class,
+        ]);
+
         $middleware->validateCsrfTokens(except: [
             'quiz/api/*',
             'auth/*',

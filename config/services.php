@@ -46,4 +46,9 @@ return [
         'default_code' => env('DEFAULT_OTP', '123456'),
     ],
 
+    'thibyan' => [
+        'public_enabled' => filter_var(env('THIBYAN_PUBLIC_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'preview_secret' => env('THIBYAN_PREVIEW_SECRET', 'thibyan-preview-2026'),
+    ],
+
 ];

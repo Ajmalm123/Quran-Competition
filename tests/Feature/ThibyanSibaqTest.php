@@ -2,12 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Services\KioskQuizService;
 use Mockery;
 use Tests\TestCase;
 
 class ThibyanSibaqTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set('services.thibyan.public_enabled', true);
+    }
     private function mockLeaderboard(): array
     {
         return [
@@ -77,5 +83,28 @@ class ThibyanSibaqTest extends TestCase
             'attempt_token' => 'short-invalid-token',
             'answers' => [],
         ])->assertStatus(422);
+    }
+
+    public function test_thibyan_routes_are_hidden_from_public_until_launched(): void
+    {
+        config()->set('services.thibyan.public_enabled', false);
+        config()->set('services.thibyan.preview_secret', 'secret-123');
+
+        $this->get('/thibyan')->assertStatus(404);
+        $this->get('/thibyan-counter')->assertStatus(404);
+        $this->get('/kiosk/api/leaderboard')->assertStatus(404);
+
+        $mock = Mockery::mock(KioskQuizService::class);
+        $mock->shouldReceive('getLeaderboard')->twice()->andReturn($this->mockLeaderboard());
+        $this->app->instance(KioskQuizService::class, $mock);
+
+        // Secret preview query grants access and sets preview cookie
+        $previewRes = $this->get('/thibyan?preview=secret-123');
+        $previewRes->assertStatus(200);
+        $previewRes->assertCookie('thibyan_preview', 'secret-123');
+
+        // Logged-in admin also has access
+        $admin = new Admin(['email' => 'admin@test.com', 'name' => 'Admin']);
+        $this->actingAs($admin, 'admin')->get('/thibyan-counter')->assertStatus(200);
     }
 }

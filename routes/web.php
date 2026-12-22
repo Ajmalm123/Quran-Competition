@@ -120,14 +120,16 @@ Route::get('/leaderboard', [WeeklyQuizController::class, 'leaderboard'])->middle
 // ==========================================
 use App\Http\Controllers\KioskQuizController;
 
-Route::get('/thibyan', [KioskQuizController::class, 'thibyanPublic'])->name('thibyan.public');
-Route::get('/thibyan-counter', [KioskQuizController::class, 'thibyanCounter'])->name('thibyan.counter');
-Route::get('/kiosk', [KioskQuizController::class, 'index'])->name('kiosk.index');
-Route::prefix('kiosk/api')->middleware('throttle:quiz-api')->group(function () {
-    Route::get('/leaderboard', [KioskQuizController::class, 'leaderboard'])->name('kiosk.api.leaderboard');
-    Route::post('/start', [KioskQuizController::class, 'start'])->middleware('throttle:kiosk-play')->name('kiosk.api.start');
-    Route::post('/submit', [KioskQuizController::class, 'submit'])->middleware('throttle:kiosk-play')->name('kiosk.api.submit');
+Route::middleware('thibyan.launch')->group(function () {
+    Route::get('/thibyan', [KioskQuizController::class, 'thibyanPublic'])->name('thibyan.public');
+    Route::get('/thibyan-counter', [KioskQuizController::class, 'thibyanCounter'])->name('thibyan.counter');
+    Route::prefix('kiosk/api')->middleware('throttle:quiz-api')->group(function () {
+        Route::get('/leaderboard', [KioskQuizController::class, 'leaderboard'])->name('kiosk.api.leaderboard');
+        Route::post('/start', [KioskQuizController::class, 'start'])->middleware('throttle:kiosk-play')->name('kiosk.api.start');
+        Route::post('/submit', [KioskQuizController::class, 'submit'])->middleware('throttle:kiosk-play')->name('kiosk.api.submit');
+    });
 });
+Route::get('/kiosk', [KioskQuizController::class, 'index'])->name('kiosk.index');
 
 use App\Http\Controllers\TibyanController;
 
