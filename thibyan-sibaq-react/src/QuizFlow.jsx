@@ -85,9 +85,7 @@ function DetailsStep({ initial, onNext, onExit }) {
     if (value.length >= field.max) return;
     if (field.mode === 'number') { if (/\d/.test(k)) set(field.key, value + k); return; }
     if (k === ' ' && (!value || value.endsWith(' '))) return;
-    // Capital letter at the start of each word, small letters after.
-    const startOfWord = !value || /[ .-]$/.test(value);
-    set(field.key, value + (startOfWord ? k.toUpperCase() : k.toLowerCase()));
+    set(field.key, value + k);
   }, [busy, canGo, last, submit, active, field, value]);
 
   // A real keyboard also works, for testing on a computer.

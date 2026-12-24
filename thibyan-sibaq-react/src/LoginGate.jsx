@@ -132,7 +132,7 @@ export default function LoginGate({ onGranted }) {
       if (key === 'back') return { ...f, [field.key]: v.slice(0, -1) };
       if (key === 'clear') return { ...f, [field.key]: '' };
       if (key === ' ' || v.length >= field.max) return f;
-      return { ...f, [field.key]: v + key.toLowerCase() };
+      return { ...f, [field.key]: v + key };
     });
   }, [active, field, form.user, submit]);
 
