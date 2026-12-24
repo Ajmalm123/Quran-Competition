@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 // Large on-screen keyboard. The page never opens Android's own keyboard, so nothing covers the form.
 
 const LETTERS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const DIGITS = ['123', '456', '789'];
 
-export default function Keyboard({ mode, onKey, enterLabel, enterDisabled, digits = false }) {
-  const [upper, setUpper] = useState(false);
+export default function Keyboard({ mode, onKey, enterLabel, enterDisabled, digits = false, autoCap = false, value = '' }) {
+  const [upper, setUpper] = useState(() => Boolean(autoCap && (!value || value.endsWith(' '))));
+
+  useEffect(() => {
+    if (!autoCap) return;
+    setUpper(!value || value.endsWith(' '));
+  }, [autoCap, value]);
   const press = (key) => (e) => { e.preventDefault(); onKey(key); };
   const Key = ({ k, label = k, className = '', disabled }) => (
     <button type="button" className={`key ${className}`} disabled={disabled} onPointerDown={press(k)} aria-label={label === '⌫' ? 'Delete' : undefined}>{label}</button>

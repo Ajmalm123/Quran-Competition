@@ -133,7 +133,7 @@ function DetailsStep({ initial, onNext, onExit }) {
               : null}
       </div>
 
-      <Keyboard mode={field.mode} onKey={onKey} enterDisabled={!canGo || busy}
+      <Keyboard mode={field.mode} autoCap value={value} onKey={onKey} enterDisabled={!canGo || busy}
         enterLabel={busy ? 'കാത്തിരിക്കുക…' : last ? 'തുടരുക →' : 'അടുത്തത് →'} />
     </div>
   );
