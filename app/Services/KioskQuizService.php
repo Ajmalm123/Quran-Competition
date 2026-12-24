@@ -222,7 +222,7 @@ class KioskQuizService
                     'id' => (int) $attempt->id,
                     'rank' => $rank++,
                     'name' => $attempt->participant_name,
-                    'place' => $attempt->participant_place ?: 'Contestant',
+                    'place' => $attempt->participant_place ?: '',
                     'points' => (int) $attempt->score,
                     'correct_count' => (int) $attempt->correct_count,
                     'duration_ms' => (int) $attempt->duration_ms,

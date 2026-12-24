@@ -181,7 +181,7 @@ function PodiumSlide({ ranked }) {
               {person && (
                 <div className="winner">
                   <strong>{person.name}</strong>
-                  <span className="winner-location">{person.location}</span>
+                  {person.location && <span className="winner-location">{person.location}</span>}
                   <span className="winner-score">
                     <b><CountUp to={scoreOf(person)} delay={REVEAL[rank] * 1000 + 500} /> pts</b>
                   </span>
@@ -304,7 +304,7 @@ function ListSlide({ ranked, duration, newcomer }) {
                 style={{ ...layout.boxes[i], fontSize: layout.scale * 10, '--wait': `${0.45 + i * 0.022}s` }}
               >
                 <span className="rank">{i + 1}</span>
-                <span className="person"><strong>{p.name}</strong><small>{p.location}</small></span>
+                <span className="person"><strong>{p.name}</strong>{p.location && <small>{p.location}</small>}</span>
                 <span className="score"><b>{scoreOf(p)} pts</b><small>{formatTime(p.seconds)}</small></span>
               </li>
             ))}
