@@ -153,6 +153,8 @@ circle.tube-draw { stroke: none; transform-box: fill-box; transform-origin: cent
 
 /* Slide 3 */
 .list-slide { display: flex; flex-direction: column; height: 100%; padding: calc(124 * var(--u)) calc(48 * var(--u)) calc(62 * var(--u)); }
+.list-badge { position: absolute; z-index: 2; left: calc(48 * var(--u)); top: calc(36 * var(--u)); display: inline-flex; align-items: center; height: calc(67 * var(--u)); padding: 0 calc(26 * var(--u)); border-radius: 99px; background: rgb(255 255 255 / 0.72); border: calc(2 * var(--u)) solid rgb(255 255 255 / 0.9); box-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgb(60 120 140 / 0.14); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font: 600 calc(28 * var(--u)) / 1 var(--body); color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; animation: rise 0.8s 0.25s var(--out) both; }
+.list-badge b { font-weight: 800; color: var(--ink-deep); }
 .list-frame { flex: 1; min-height: 0; overflow: hidden; }
 /* Card positions and the font size (1em = 10px of the design) come from fitCards(). */
 .rank-list { position: relative; }
@@ -296,6 +298,7 @@ circle.tube-draw { stroke: none; transform-box: fill-box; transform-origin: cent
   .burst i { width: calc(10 * var(--u)); }
   @keyframes burst { from { opacity: 1; transform: rotate(var(--a)) rotate(45deg) scale(0.3); } 60% { opacity: 1; } to { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--d) * 240 * var(--u))) rotate(260deg); } }
   .list-slide { padding: calc(70 * var(--u)) calc(16 * var(--u)) calc(56 * var(--u)); }
+  .list-badge { left: calc(16 * var(--u)); top: calc(16 * var(--u)); height: calc(36 * var(--u)); padding: 0 calc(14 * var(--u)); font-size: calc(14 * var(--u)); max-width: calc(100vw - 170 * var(--u)); overflow: hidden; text-overflow: ellipsis; }
 
 }
 
@@ -579,6 +582,8 @@ circle.tube-draw { stroke: none; transform-box: fill-box; transform-origin: cent
 }
 [data-theme='dark'] .sky::after { content: ''; position: absolute; inset: 0; background: inherit; background-image: radial-gradient(1.6px 1.6px at 22% 28%, #fff 60%, transparent), radial-gradient(1.3px 1.3px at 58% 22%, #fff 60%, transparent), radial-gradient(1.5px 1.5px at 83% 60%, #fff 60%, transparent), radial-gradient(1.2px 1.2px at 9% 52%, #fff 60%, transparent), radial-gradient(1.4px 1.4px at 38% 72%, #fff 60%, transparent); animation: twinkle 3.2s ease-in-out infinite alternate; }
 @keyframes twinkle { from { opacity: 0.2; } to { opacity: 1; } }
+[data-theme='dark'] .list-badge { background: rgb(24 34 74 / 0.78); border-color: rgb(255 255 255 / 0.14); box-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgb(0 0 0 / 0.35); color: var(--ink-soft); }
+[data-theme='dark'] .list-badge b { color: var(--ink-deep); }
 [data-theme='dark'] .award-logo { content: url('./assets/award-logo-dark.svg'); }
 [data-theme='dark'] .drift i { animation-name: drift-dark; }
 @keyframes drift-dark { 12%, 75% { opacity: 0.55; } to { transform: translate(-70vh, -70vh) rotate(180deg); opacity: 0; } }

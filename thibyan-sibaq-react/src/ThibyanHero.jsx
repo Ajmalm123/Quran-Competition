@@ -239,7 +239,7 @@ function fitCards(count, width, height) {
   return { boxes, scale, total };
 }
 
-function ListSlide({ ranked, duration, newcomer }) {
+function ListSlide({ ranked, total, duration, newcomer }) {
   const frame = useRef(null);
   const list = useRef(null);
   const glide = useRef(null);
@@ -285,9 +285,15 @@ function ListSlide({ ranked, duration, newcomer }) {
     ? people.map((p, i) => ({ p, i, key: keyOf(p) })).sort((a, b) => (a.key < b.key ? -1 : 1))
     : [];
 
+  const totalCount = Math.max(total || 0, ranked.length);
+
   return (
     <div className="list-slide">
-      <AwardLogo />
+      {people.length > 0 && (
+        <div className="list-badge" aria-label={`Top ${people.length} out of ${totalCount} participants`}>
+          <span>Top <b>{people.length}</b> out of <b>{totalCount}</b></span>
+        </div>
+      )}
       <div className="list-frame" ref={frame}>
         {people.length === 0 ? (
           <div className="list-empty" role="status">
@@ -450,7 +456,7 @@ export default function ThibyanHero({ participants = [], total = 0, latest = nul
 
   const draw = ({ name, person }) => {
     if (name === 'podium') return <PodiumSlide ranked={ranked} />;
-    if (name === 'list') return <ListSlide ranked={ranked} duration={DURATION.list} newcomer={person && keyOf(person)} />;
+    if (name === 'list') return <ListSlide ranked={ranked} total={total} duration={DURATION.list} newcomer={person && keyOf(person)} />;
     if (name === 'result') {
       const rank = ranked.findIndex((p) => keyOf(p) === keyOf(person)) + 1;
       return <ResultSlide person={person} rank={person.rank || rank || ranked.length + 1} total={Math.max(person.total || total || ranked.length, 1)} />;
